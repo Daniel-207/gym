@@ -72,4 +72,6 @@ export interface BodyWeight {
   /** YYYY-MM-DD, ein Eintrag pro Tag. */
   date: string
   weight: number
+  /** HH:MM. Fehlt bei älteren Einträgen oder wenn nichts angegeben wurde. */
+  time?: string
 }

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { armToSets, byMuscle, cleaned, currentIndex, filledWeight, hintFor as hint, isComplete, isSingle, mostlySingle, move, nextOpen, ofArm, postpone, progress, pullForward, sessionsOf, splitTotal, startArm, strength } from './stats.ts'
-import { addDays, fmtSet, parseNumber, signed, weekStart } from './format.ts'
+import { addDays, clock, fmtSet, parseNumber, signed, weekStart } from './format.ts'
 import { backupDue, parseBackup } from './backup.ts'
 import { fitSize } from './photo.ts'
 import type { SetEntry, Split, Workout } from './types.ts'
@@ -180,6 +180,14 @@ test('Fotos', () => {
   assert.deepEqual(parseBackup(backup()).photos, [])
   assert.equal(parseBackup(backup([{ id: 'a', data: 'data:image/jpeg;base64,/9j/4AAQ' }])).photos.length, 1)
   assert.throws(() => parseBackup(backup([{ id: 'a', data: 'https://example.com/x.jpg' }])))
+})
+
+test('Uhrzeit beim Körpergewicht', () => {
+  assert.equal(clock(new Date(2026, 0, 1, 7, 5)), '07:05')
+  const backup = (time?: string) => JSON.stringify({ app: 'gym', version: 1, exercises: [], templates: [], workouts: [], bodyWeights: [{ date: '2026-01-01', weight: 80, time }] })
+  assert.equal(parseBackup(backup()).bodyWeights[0].time, undefined)
+  assert.equal(parseBackup(backup('23:59')).bodyWeights[0].time, '23:59')
+  assert.throws(() => parseBackup(backup('24:00')))
 })
 
 test('Zahlen', () => {

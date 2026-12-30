@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { inRange, LineChart, RANGES, type Range } from '../Chart.tsx'
 import { useData } from '../data.tsx'
 import { db } from '../db.ts'
-import { dayToTime, fmt, fmtDate, isoDay } from '../format.ts'
+import { clock, dayToTime, fmt, fmtDate, isoDay } from '../format.ts'
 import type { BodyWeight } from '../types.ts'
 import { IconButton, NumberInput, Row, Section, Segmented, Sheet } from '../ui.tsx'
 
@@ -31,7 +31,7 @@ export function Weight() {
           <Section title="Einträge">
             <div className="list">
               {bodyWeights.map((b) => (
-                <Row key={b.date} title={fmtDate(dayToTime(b.date))} value={`${fmt(b.weight)} kg`} onClick={() => setEditing(b)} />
+                <Row key={b.date} title={fmtDate(dayToTime(b.date))} sub={b.time && `${b.time} Uhr`} value={`${fmt(b.weight)} kg`} onClick={() => setEditing(b)} />
               ))}
             </div>
           </Section>
@@ -46,6 +46,13 @@ function WeightForm({ entry, onClose }: { entry?: BodyWeight; onClose: () => voi
   const { bodyWeights } = useData()
   const [weight, setWeight] = useState<number | null>(entry?.weight ?? null)
   const [date, setDate] = useState(entry?.date ?? isoDay())
+  const [time, setTime] = useState(entry ? entry.time ?? '' : clock())
+  const [timeChosen, setTimeChosen] = useState(!!entry)
+  const pickDate = (d: string) => {
+    setDate(d)
+    // Die vorgeschlagene aktuelle Uhrzeit passt nur zu heute.
+    if (!timeChosen) setTime(d === isoDay() ? clock() : '')
+  }
   const existing = bodyWeights.find((b) => b.date === date && b.date !== entry?.date)
 
   return (
@@ -53,7 +60,7 @@ function WeightForm({ entry, onClose }: { entry?: BodyWeight; onClose: () => voi
       onClose={onClose} onSave={async () => {
         await db.transaction('rw', db.bodyWeights, async () => {
           if (entry && entry.date !== date) await db.bodyWeights.delete(entry.date)
-          await db.bodyWeights.put({ date, weight: weight! })
+          await db.bodyWeights.put({ date, weight: weight!, ...(time && { time }) })
         })
         onClose()
       }}>
@@ -62,7 +69,10 @@ function WeightForm({ entry, onClose }: { entry?: BodyWeight; onClose: () => voi
           <NumberInput label="Gewicht in kg" autoFocus value={weight} onChange={setWeight} hint={bodyWeights[0]?.weight} />
         </label>
         <label className="form-row"><span>Datum</span>
-          <input type="date" value={date} max={isoDay()} onChange={(e) => setDate(e.target.value)} />
+          <input type="date" value={date} max={isoDay()} onChange={(e) => pickDate(e.target.value)} />
+        </label>
+        <label className="form-row"><span>Uhrzeit</span>
+          <input type="time" value={time} onChange={(e) => { setTime(e.target.value); setTimeChosen(true) }} />
         </label>
       </div>
       {existing && <p className="note">Ersetzt den Eintrag mit {fmt(existing.weight)} kg an diesem Tag.</p>}

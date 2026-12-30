@@ -26,6 +26,9 @@ export function fmtDate(t: number): string {
   })
 }
 
+/** Aktuelle Uhrzeit als HH:MM, wie sie ein Zeitfeld erwartet. */
+export const clock = (d = new Date()) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+
 export const isoDay = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 

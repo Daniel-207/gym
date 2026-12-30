@@ -66,7 +66,8 @@ const CHECKS: Record<(typeof TABLES)[number], (r: any) => boolean> = {
       i.sets.every((s: any) => isStr(s?.id) && isNumOrNull(s.weight) && isNumOrNull(s.reps) && isNumOrNull(s.assisted) &&
         (s.oneArm === undefined || typeof s.oneArm === 'boolean') &&
         (s.split === undefined || (Array.isArray(s.split) && s.split.length === 3 && s.split.every(isNumOrNull))))),
-  bodyWeights: (r) => isDay(r.date) && isNum(r.weight),
+  bodyWeights: (r) => isDay(r.date) && isNum(r.weight) &&
+    (r.time === undefined || (isStr(r.time) && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.time))),
   photos: (r) => isStr(r.id) && isPhoto(r.data),
 }
 
