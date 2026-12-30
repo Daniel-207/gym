@@ -1,8 +1,16 @@
 import { db } from './db.ts'
-import { isoDay } from './format.ts'
+import { addDays, isoDay } from './format.ts'
+import type { Workout } from './types.ts'
 
 const LAST_KEY = 'gym:lastBackup'
 export const lastBackup = () => Number(localStorage.getItem(LAST_KEY)) || null
+
+/** Fällig, wenn seit 7 Tagen nichts gesichert wurde und es seitdem ein neues Training gibt. Ohne Backup zählt das erste Training. */
+export function backupDue(workouts: Workout[], last: number | null, today = isoDay()): boolean {
+  const finished = workouts.flatMap((w) => w.finishedAt ?? [])
+  if (!finished.length || (last && Math.max(...finished) <= last)) return false
+  return addDays(isoDay(new Date(last ?? Math.min(...finished))), 7) <= today
+}
 
 /** true, wenn gesichert wurde. false, wenn das Teilen abgebrochen wurde. */
 export async function exportBackup(): Promise<boolean> {

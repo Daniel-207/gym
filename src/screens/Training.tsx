@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { backupDue, exportBackup, lastBackup } from '../backup.ts'
 import { useData } from '../data.tsx'
 import { startPlanned } from '../db.ts'
 import { addDays, count, dayToTime, fmtDate, fmtWeek, isoDay, weekStart } from '../format.ts'
@@ -25,12 +26,36 @@ function DayRow({ date, title, sub, value, muted, today, onClick, label }: {
   )
 }
 
+function BackupReminder({ last, onSaved }: { last: number | null; onSaved: () => void }) {
+  const [failed, setFailed] = useState(false)
+  const save = async () => {
+    try {
+      if (await exportBackup()) onSaved()
+    } catch {
+      setFailed(true)
+    }
+  }
+  return (
+    <div className="reminder">
+      <span className="row-main">
+        <span className="row-title">Backup fällig</span>
+        <span className="row-sub" role="status">
+          {failed ? 'Das hat nicht geklappt. Versuche es noch einmal.' : last ? `Zuletzt: ${fmtDate(last)}` : 'Noch nie gesichert'}
+        </span>
+      </span>
+      <button className="primary" onClick={save}>Sichern</button>
+    </div>
+  )
+}
+
 export function Training() {
   const { workouts, active, planned, exerciseById } = useData()
   const today = useToday()
   const [open, setOpen] = useState<'settings' | 'start' | null>(null)
   const [planFor, setPlanFor] = useState<string | null>(null)
   const [offset, setOffset] = useState(0)
+  const [, refresh] = useState(0)
+  const last = lastBackup()
 
   const names = (w: Workout) => w.items.map((i) => exerciseById.get(i.exerciseId)?.name).filter(Boolean).join(', ')
   const openWorkout = (w: Workout) => go(`/workout/${w.id}`)
@@ -107,6 +132,7 @@ export function Training() {
           </>
         )}
       </div>
+      {!active && backupDue(workouts, last, today) && <BackupReminder last={last} onSaved={() => refresh((n) => n + 1)} />}
       {more.length > 0 && <div className="list">{more.map(planRow)}</div>}
 
       <Section title={weekTitle} action={

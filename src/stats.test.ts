@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cleaned, currentIndex, filledWeight, hintFor as hint, isComplete, move, nextOpen, postpone, progress, pullForward, sessionsOf, splitTotal, strength } from './stats.ts'
 import { addDays, fmtSet, parseNumber, signed, weekStart } from './format.ts'
-import { parseBackup } from './backup.ts'
+import { backupDue, parseBackup } from './backup.ts'
 import type { SetEntry, Split, Workout } from './types.ts'
 
 const s = (weight: number | null, reps: number | null, assisted: number | null = null): SetEntry =>
@@ -93,6 +93,22 @@ test('Reihenfolge im laufenden Training', () => {
   assert.equal(after(run('a', 'b'), (x) => pullForward(x, 'd')), 'adbc:d')
   assert.equal(after(run('ab', 'b'), (x) => pullForward(x, 'd')), 'abdc:d')
   assert.equal(after(run('ab', 'c'), (x) => pullForward(x, 'a')), 'abcd:a')
+})
+
+test('Backup-Erinnerung', () => {
+  const at = (day: number, hour = 18) => new Date(2026, 0, day, hour).getTime()
+  const done = (...days: number[]) => days.map((d) => w(String(d), at(d), []))
+  const today = (day: number) => `2026-01-${String(day).padStart(2, '0')}`
+
+  assert.equal(backupDue([], null, today(20)), false)
+  assert.equal(backupDue(done(1), null, today(7)), false)
+  assert.equal(backupDue(done(1), null, today(8)), true)
+  assert.equal(backupDue(done(1, 11), at(5, 20), today(11)), false)
+  // Es zählen Kalendertage, nicht die Uhrzeit.
+  assert.equal(backupDue(done(1, 12), at(5, 23), today(12)), true)
+  // Seit dem Backup kein neues Training: nichts zu sichern.
+  assert.equal(backupDue(done(1), at(5), today(25)), false)
+  assert.equal(backupDue([w('1', at(1), [], false)], null, today(25)), false)
 })
 
 test('Zahlen', () => {

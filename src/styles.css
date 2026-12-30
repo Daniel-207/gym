@@ -61,6 +61,9 @@ section { margin-top: 40px; }
 
 .buttons { display: flex; gap: 10px; margin-top: 20px; }
 .buttons > * { flex: 1; }
+.reminder { display: flex; align-items: center; gap: 16px; margin-top: 28px; padding: 14px 14px 14px 18px; border-radius: 16px; background: var(--fill); }
+.reminder .row-sub { white-space: normal; }
+.reminder .primary { flex: none; width: auto; min-height: 44px; padding: 0 20px; }
 .primary, .secondary, .pill {
   display: flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 18px;
   border-radius: 25px; font-weight: 600; text-align: center;
