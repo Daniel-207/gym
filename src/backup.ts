@@ -1,5 +1,6 @@
 import { db } from './db.ts'
 import { addDays, isoDay } from './format.ts'
+import { isPhoto } from './photo.ts'
 import { armToSets } from './stats.ts'
 import { MUSCLES, type Workout } from './types.ts'
 
@@ -23,6 +24,7 @@ export async function exportBackup(): Promise<boolean> {
     templates: await db.templates.toArray(),
     workouts: await db.workouts.toArray(),
     bodyWeights: await db.bodyWeights.toArray(),
+    photos: await db.photos.toArray(),
   }
   const file = new File([JSON.stringify(data, null, 2)], `gym-backup-${isoDay()}.json`, { type: 'application/json' })
   if (navigator.canShare?.({ files: [file] })) {
@@ -43,7 +45,7 @@ export async function exportBackup(): Promise<boolean> {
   return true
 }
 
-const TABLES = ['exercises', 'templates', 'workouts', 'bodyWeights'] as const
+const TABLES = ['exercises', 'templates', 'workouts', 'bodyWeights', 'photos'] as const
 type Backup = Record<(typeof TABLES)[number], any[]>
 
 const isStr = (v: unknown) => typeof v === 'string'
@@ -65,6 +67,7 @@ const CHECKS: Record<(typeof TABLES)[number], (r: any) => boolean> = {
         (s.oneArm === undefined || typeof s.oneArm === 'boolean') &&
         (s.split === undefined || (Array.isArray(s.split) && s.split.length === 3 && s.split.every(isNumOrNull))))),
   bodyWeights: (r) => isDay(r.date) && isNum(r.weight),
+  photos: (r) => isStr(r.id) && isPhoto(r.data),
 }
 
 /** Prüft die Datei vollständig, bevor irgendetwas ersetzt wird. */
@@ -75,6 +78,8 @@ export function parseBackup(text: string): Backup {
   } catch {
     throw new Error('Die Datei ist kein gültiges Backup.')
   }
+  // Ältere Backups kennen noch keine Fotos.
+  if (data && typeof data === 'object') data.photos ??= []
   const valid = data?.app === 'gym' && TABLES.every((t) =>
     Array.isArray(data[t]) && data[t].every((r: any) => r && typeof r === 'object' && CHECKS[t](r)))
   if (!valid) throw new Error('Die Datei ist kein gültiges Backup.')

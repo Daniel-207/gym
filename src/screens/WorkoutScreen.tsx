@@ -7,6 +7,7 @@ import { currentIndex, filledWeight, hasInput, hintFor, isComplete, isSingle, mo
 import type { SetEntry, Split, Stronger, Workout, WorkoutItem } from '../types.ts'
 import { ask, Icon, IconButton, NumberInput, Segmented, Sheet, SortableList, SubPage } from '../ui.tsx'
 import { ExercisePicker } from './ExerciseSheets.tsx'
+import { ExercisePhoto } from './Photo.tsx'
 import { TemplateForm } from './TemplateDetail.tsx'
 
 type Open = 'pick' | 'sort' | 'template' | null
@@ -235,9 +236,12 @@ function FocusView({ workout, index, nameOf, onAdd, onChange, onFinish }: {
         ))}
       </div>
       <div className="focus" key={item.id}>
-        <button className="focus-name" onClick={() => go(`/exercise/${item.exerciseId}`)}>
-          {nameOf(item.exerciseId)}<Icon name="chevron" size={22} />
-        </button>
+        <div className="focus-top">
+          <button className="focus-name" onClick={() => go(`/exercise/${item.exerciseId}`)}>
+            {nameOf(item.exerciseId)}<Icon name="chevron" size={22} />
+          </button>
+          <ExercisePhoto exerciseId={item.exerciseId} name={nameOf(item.exerciseId)} thumb />
+        </div>
         {setup && <p className="focus-setup">{setup}</p>}
 
         <h2 className="block-title">Letztes Mal{last && <span>{fmtDate(last.t)}</span>}</h2>

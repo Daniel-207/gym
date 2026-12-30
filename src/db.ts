@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { BodyWeight, Exercise, SetEntry, Template, Workout, WorkoutItem } from './types.ts'
+import type { BodyWeight, Exercise, Photo, SetEntry, Template, Workout, WorkoutItem } from './types.ts'
 import { dayToTime } from './format.ts'
 import { armToSets, cleaned } from './stats.ts'
 
@@ -8,6 +8,7 @@ export const db = new Dexie('gym') as Dexie & {
   templates: EntityTable<Template, 'id'>
   workouts: EntityTable<Workout, 'id'>
   bodyWeights: EntityTable<BodyWeight, 'date'>
+  photos: EntityTable<Photo, 'id'>
 }
 
 db.version(1).stores({
@@ -34,6 +35,7 @@ db.version(3).upgrade(async (tx) => {
   await tx.table('exercises').bulkPut(exercises)
   await tx.table('workouts').bulkPut(workouts)
 })
+db.version(4).stores({ photos: 'id' })
 db.on('populate', (tx) => { tx.table('templates').bulkAdd(starterTemplates()) })
 
 // crypto.randomUUID gibt es nur über HTTPS, beim Testen im WLAN also nicht.
@@ -89,12 +91,20 @@ export async function createExercise(values: Pick<Exercise, 'name' | 'descriptio
   return id
 }
 
+export const setPhoto = async (id: string, data: string | null) => {
+  if (data) await db.photos.put({ id, data })
+  else await db.photos.delete(id)
+}
+
 /** Übungen mit Trainingsdaten werden nur ausgeblendet, damit alte Trainings lesbar bleiben. */
 export async function removeExercise(id: string) {
-  await db.transaction('rw', db.exercises, db.templates, db.workouts, async () => {
+  await db.transaction('rw', db.exercises, db.templates, db.workouts, db.photos, async () => {
     const used = (await db.workouts.toArray()).some((w) => w.items.some((i) => i.exerciseId === id))
     if (used) await db.exercises.update(id, { archived: true })
-    else await db.exercises.delete(id)
+    else {
+      await db.exercises.delete(id)
+      await db.photos.delete(id)
+    }
     await db.templates.toCollection().modify((t) => {
       t.exerciseIds = t.exerciseIds.filter((e) => e !== id)
     })

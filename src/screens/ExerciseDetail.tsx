@@ -8,6 +8,7 @@ import { mostlySingle, ofArm, progress, sessionsOf, type Metric } from '../stats
 import type { Exercise } from '../types.ts'
 import { ask, Icon, IconButton, Section, Segmented, SubPage } from '../ui.tsx'
 import { ExerciseForm } from './ExerciseSheets.tsx'
+import { ExercisePhoto } from './Photo.tsx'
 
 const METRICS: [Metric, string][] = [['strength', 'Kraftwert'], ['weight6', 'Gewicht ab 6 Wdh.']]
 type Arm = 'double' | 'single'
@@ -85,6 +86,7 @@ export function ExerciseDetail({ id }: { id: string }) {
         </button>
       )}
       <SetupNote key={id} exercise={exercise} />
+      <ExercisePhoto key={`photo-${id}`} exerciseId={id} name={exercise.name} />
 
       {sessions.length === 0 ? (
         <div className="empty"><p>Sobald du diese Übung trainiert hast, siehst du hier deinen Verlauf.</p></div>

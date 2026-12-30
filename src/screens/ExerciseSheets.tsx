@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useData } from '../data.tsx'
-import { createExercise, db } from '../db.ts'
+import { createExercise, db, setPhoto } from '../db.ts'
 import { byMuscle } from '../stats.ts'
 import { MUSCLES, type Exercise, type Muscle } from '../types.ts'
 import { Icon, Sheet } from '../ui.tsx'
+import { PhotoField, usePhoto } from './Photo.tsx'
 
 const key = (s: string) => s.trim().toLocaleLowerCase('de')
 
@@ -26,6 +27,9 @@ export function ExerciseForm({ exercise, initialName = '', onClose, onCreated }:
   const [description, setDescription] = useState(exercise?.description ?? '')
   const [multiStage, setMultiStage] = useState(exercise?.kind === 'triple')
   const [muscle, setMuscle] = useState<Muscle | undefined>(exercise?.muscle)
+  const savedPhoto = usePhoto(exercise?.id)
+  /** undefined = unverändert, null = entfernt */
+  const [photo, setNewPhoto] = useState<string | null>()
   const twin = [...exerciseById.values()].find((e) => e.id !== exercise?.id && key(e.name) === key(name))
   // Eine gelöschte Übung gleichen Namens wird beim Anlegen samt Verlauf zurückgeholt.
   const revive = !exercise && twin?.archived ? twin : undefined
@@ -36,15 +40,19 @@ export function ExerciseForm({ exercise, initialName = '', onClose, onCreated }:
       name: name.trim(), description: description.trim(), muscle,
       kind: multiStage ? 'triple' as const : undefined,
     }
-    if (exercise) await db.exercises.update(exercise.id, values)
-    else if (revive) {
+    if (exercise) {
+      await db.exercises.update(exercise.id, values)
+      if (photo !== undefined) await setPhoto(exercise.id, photo)
+    } else if (revive) {
       await db.exercises.update(revive.id, {
         ...values, description: values.description || revive.description, muscle: muscle ?? revive.muscle, archived: false,
       })
+      if (photo) await setPhoto(revive.id, photo)
       onCreated?.(revive.id)
     } else {
       // Erst speichern, dann melden: In onCreated?.(await …) würde ohne onCreated gar nicht gespeichert.
       const id = await createExercise(values)
+      if (photo) await setPhoto(id, photo)
       onCreated?.(id)
     }
     onClose()
@@ -58,6 +66,7 @@ export function ExerciseForm({ exercise, initialName = '', onClose, onCreated }:
           value={name} onChange={(e) => setName(e.target.value)} />
         <textarea className="field" placeholder="Aufbau: Welche Bank, welcher Griff, welche Sitzhöhe?" aria-label="Aufbau" maxLength={1000}
           rows={4} value={description} onChange={(e) => setDescription(e.target.value)} />
+        <PhotoField data={photo === undefined ? savedPhoto : photo} onChange={setNewPhoto} />
         <div className="chips" role="group" aria-label="Muskelgruppe">
           {MUSCLES.map((m) => (
             <button type="button" key={m} aria-pressed={muscle === m} onClick={() => setMuscle(muscle === m ? undefined : m)}>{m}</button>

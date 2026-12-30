@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { armToSets, byMuscle, cleaned, currentIndex, filledWeight, hintFor as hint, isComplete, isSingle, mostlySingle, move, nextOpen, ofArm, postpone, progress, pullForward, sessionsOf, splitTotal, startArm, strength } from './stats.ts'
 import { addDays, fmtSet, parseNumber, signed, weekStart } from './format.ts'
 import { backupDue, parseBackup } from './backup.ts'
+import { fitSize } from './photo.ts'
 import type { SetEntry, Split, Workout } from './types.ts'
 
 const s = (weight: number | null, reps: number | null, assisted: number | null = null): SetEntry =>
@@ -169,6 +170,16 @@ test('Single und Double', () => {
   const plain = [w('1', 1, [s(10, 8), s(null, null)])]
   armToSets([{ id: 'a', name: 'A', description: '', createdAt: 1 }], plain)
   assert.deepEqual(plain[0].items[0].sets.map((x) => x.oneArm), [false, undefined])
+})
+
+test('Fotos', () => {
+  assert.deepEqual(fitSize(4032, 3024), [1200, 900])
+  assert.deepEqual(fitSize(3024, 4032), [900, 1200])
+  assert.deepEqual(fitSize(800, 600), [800, 600])
+  const backup = (photos?: unknown) => JSON.stringify({ app: 'gym', version: 1, exercises: [], templates: [], workouts: [], bodyWeights: [], photos })
+  assert.deepEqual(parseBackup(backup()).photos, [])
+  assert.equal(parseBackup(backup([{ id: 'a', data: 'data:image/jpeg;base64,/9j/4AAQ' }])).photos.length, 1)
+  assert.throws(() => parseBackup(backup([{ id: 'a', data: 'https://example.com/x.jpg' }])))
 })
 
 test('Zahlen', () => {

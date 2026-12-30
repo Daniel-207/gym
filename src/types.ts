@@ -13,6 +13,14 @@ export interface Exercise {
   archived?: boolean
 }
 
+/** Höchstens ein Foto pro Übung, getrennt gespeichert, damit Listen schnell bleiben. */
+export interface Photo {
+  /** id der Übung */
+  id: string
+  /** Verkleinertes JPEG als data-URL. */
+  data: string
+}
+
 export interface Template {
   id: string
   name: string
