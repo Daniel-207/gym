@@ -76,7 +76,7 @@ export async function saveTemplate(name: string, exerciseIds: string[]): Promise
   return id
 }
 
-export async function createExercise(values: Pick<Exercise, 'name' | 'description' | 'kind'>): Promise<string> {
+export async function createExercise(values: Pick<Exercise, 'name' | 'description' | 'kind' | 'muscle' | 'oneArm'>): Promise<string> {
   const id = uid()
   await db.exercises.add({ id, ...values, createdAt: Date.now() })
   return id

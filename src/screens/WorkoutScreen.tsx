@@ -236,6 +236,7 @@ function FocusView({ workout, index, nameOf, onAdd, onChange, onFinish }: {
         <button className="focus-name" onClick={() => go(`/exercise/${item.exerciseId}`)}>
           {nameOf(item.exerciseId)}<Icon name="chevron" size={22} />
         </button>
+        {exerciseById.get(item.exerciseId)?.oneArm && <p className="focus-arm">Einarmig</p>}
         {setup && <p className="focus-setup">{setup}</p>}
 
         <h2 className="block-title">Letztes Mal{last && <span>{fmtDate(last.t)}</span>}</h2>

@@ -1,3 +1,6 @@
+export const MUSCLES = ['Brust', 'Rücken', 'Schultern', 'Trizeps', 'Bizeps', 'Beine'] as const
+export type Muscle = (typeof MUSCLES)[number]
+
 export interface Exercise {
   id: string
   name: string
@@ -5,6 +8,9 @@ export interface Exercise {
   createdAt: number
   /** 'triple': Gerät, bei dem sich das Gewicht auf 3 Stufen verteilt. Fehlt bei normalen Übungen. */
   kind?: 'triple'
+  muscle?: Muscle
+  /** Einarmige Übung. Fehlt bei beidarmigen. */
+  oneArm?: boolean
   /** Gelöscht, aber für den Verlauf alter Trainings noch vorhanden. */
   archived?: boolean
 }

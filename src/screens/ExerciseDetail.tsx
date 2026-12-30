@@ -74,6 +74,11 @@ export function ExerciseDetail({ id }: { id: string }) {
       })} />
     )}>
       <h1 className="detail-title">{exercise.name}</h1>
+      {!exercise.archived && (
+        <button className="tags" onClick={() => setEditing(true)}>
+          {[exercise.muscle ?? 'Muskelgruppe wählen', exercise.oneArm ? 'Einarmig' : 'Beidarmig'].join(' · ')}<Icon name="chevron" size={16} />
+        </button>
+      )}
       <SetupNote key={id} exercise={exercise} />
 
       {sessions.length === 0 ? (

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cleaned, currentIndex, filledWeight, hintFor as hint, isComplete, move, nextOpen, postpone, progress, pullForward, sessionsOf, splitTotal, strength } from './stats.ts'
+import { byMuscle, cleaned, currentIndex, filledWeight, hintFor as hint, isComplete, move, nextOpen, postpone, progress, pullForward, sessionsOf, splitTotal, strength } from './stats.ts'
 import { addDays, fmtSet, parseNumber, signed, weekStart } from './format.ts'
 import { backupDue, parseBackup } from './backup.ts'
 import type { SetEntry, Split, Workout } from './types.ts'
@@ -109,6 +109,15 @@ test('Backup-Erinnerung', () => {
   // Seit dem Backup kein neues Training: nichts zu sichern.
   assert.equal(backupDue(done(1), at(5), today(25)), false)
   assert.equal(backupDue([w('1', at(1), [], false)], null, today(25)), false)
+})
+
+test('Muskelgruppen', () => {
+  const list = [{ id: 1 }, { id: 2, muscle: 'Bizeps' as const }, { id: 3, muscle: 'Brust' as const }, { id: 4, muscle: 'Bizeps' as const }]
+  assert.deepEqual(byMuscle(list).map(([t, l]) => [t, l.map((e) => e.id)]), [['Brust', [3]], ['Bizeps', [2, 4]], ['Ohne Muskelgruppe', [1]]])
+  const backup = (extra: object) => JSON.stringify({ app: 'gym', version: 1, templates: [], workouts: [], bodyWeights: [], exercises: [{ id: 'a', name: 'A', description: '', ...extra }] })
+  assert.equal(parseBackup(backup({})).exercises.length, 1)
+  assert.equal(parseBackup(backup({ muscle: 'Rücken', oneArm: true })).exercises[0].muscle, 'Rücken')
+  assert.throws(() => parseBackup(backup({ muscle: 'Nase' })))
 })
 
 test('Zahlen', () => {

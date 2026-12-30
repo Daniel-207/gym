@@ -3,7 +3,7 @@ import { inRange, Sparkline, toneOf } from '../Chart.tsx'
 import { useData } from '../data.tsx'
 import { fmt1, fmtDate, signed } from '../format.ts'
 import { go } from '../router.ts'
-import { progress, sessionsOf } from '../stats.ts'
+import { byMuscle, progress, sessionsOf } from '../stats.ts'
 import { IconButton } from '../ui.tsx'
 import { ExerciseForm } from './ExerciseSheets.tsx'
 
@@ -29,9 +29,11 @@ export function Exercises() {
           <input className="search" type="search" placeholder="Suchen" aria-label="Übung suchen"
             value={query} onChange={(e) => setQuery(e.target.value)} />
           {shown.length > 0 && <p className="list-label">Kraftwert, letzte 3 Monate</p>}
-          {shown.length > 0 ? (
+          {shown.length > 0 ? byMuscle(shown).map(([title, group]) => (
+            <section className="group" key={title}>
+            <h2>{title}</h2>
             <div className="list">
-              {shown.map((e) => {
+              {group.map((e) => {
                 const sessions = sessionsOf(workouts, e.id)
                 const values = progress(sessions, 'strength')
                 const last = values[values.length - 1]
@@ -42,7 +44,7 @@ export function Exercises() {
                   <button key={e.id} className="row" onClick={() => go(`/exercise/${e.id}`)}>
                     <span className="row-main">
                       <span className="row-title">{e.name}</span>
-                      <span className="row-sub">{sessions[0] ? fmtDate(sessions[0].t) : 'Noch nicht trainiert'}</span>
+                      <span className="row-sub">{sessions[0] ? fmtDate(sessions[0].t) : 'Noch nicht trainiert'}{e.oneArm && ' · Einarmig'}</span>
                     </span>
                     <Sparkline points={recent} tone={tone} />
                     <span className="quote">
@@ -53,7 +55,8 @@ export function Exercises() {
                 )
               })}
             </div>
-          ) : <p className="note">Keine Übung gefunden.</p>}
+            </section>
+          )) : <p className="note">Keine Übung gefunden.</p>}
         </>
       )}
       {creating && <ExerciseForm onClose={() => setCreating(false)} />}

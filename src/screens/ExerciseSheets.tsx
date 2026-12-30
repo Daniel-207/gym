@@ -1,10 +1,21 @@
 import { useState } from 'react'
 import { useData } from '../data.tsx'
 import { createExercise, db } from '../db.ts'
-import type { Exercise } from '../types.ts'
+import { byMuscle } from '../stats.ts'
+import { MUSCLES, type Exercise, type Muscle } from '../types.ts'
 import { Icon, Sheet } from '../ui.tsx'
 
 const key = (s: string) => s.trim().toLocaleLowerCase('de')
+
+function CheckRow({ title, sub, checked, onChange }: { title: string; sub: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="check-row">
+      <span className="row-main"><span className="row-title">{title}</span><span className="row-sub">{sub}</span></span>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span className="check-box"><Icon name="check" size={18} /></span>
+    </label>
+  )
+}
 
 /** Übung anlegen oder bearbeiten. */
 export function ExerciseForm({ exercise, initialName = '', onClose, onCreated }: {
@@ -14,17 +25,22 @@ export function ExerciseForm({ exercise, initialName = '', onClose, onCreated }:
   const [name, setName] = useState(exercise?.name ?? initialName)
   const [description, setDescription] = useState(exercise?.description ?? '')
   const [multiStage, setMultiStage] = useState(exercise?.kind === 'triple')
+  const [oneArm, setOneArm] = useState(!!exercise?.oneArm)
+  const [muscle, setMuscle] = useState<Muscle | undefined>(exercise?.muscle)
   const twin = [...exerciseById.values()].find((e) => e.id !== exercise?.id && key(e.name) === key(name))
   // Eine gelöschte Übung gleichen Namens wird beim Anlegen samt Verlauf zurückgeholt.
   const revive = !exercise && twin?.archived ? twin : undefined
   const duplicate = twin && !twin.archived
 
   const save = async () => {
-    const values = { name: name.trim(), description: description.trim(), kind: multiStage ? 'triple' as const : undefined }
+    const values = {
+      name: name.trim(), description: description.trim(), muscle,
+      kind: multiStage ? 'triple' as const : undefined, oneArm: oneArm || undefined,
+    }
     if (exercise) await db.exercises.update(exercise.id, values)
     else if (revive) {
       await db.exercises.update(revive.id, {
-        ...values, description: values.description || revive.description, archived: false,
+        ...values, description: values.description || revive.description, muscle: muscle ?? revive.muscle, archived: false,
       })
       onCreated?.(revive.id)
     } else {
@@ -43,14 +59,13 @@ export function ExerciseForm({ exercise, initialName = '', onClose, onCreated }:
           value={name} onChange={(e) => setName(e.target.value)} />
         <textarea className="field" placeholder="Aufbau: Welche Bank, welcher Griff, welche Sitzhöhe?" aria-label="Aufbau" maxLength={1000}
           rows={4} value={description} onChange={(e) => setDescription(e.target.value)} />
-        <label className="check-row">
-          <span className="row-main">
-            <span className="row-title">Multi-Stage-Gewicht</span>
-            <span className="row-sub">Gewicht auf 3 Stufen verteilen</span>
-          </span>
-          <input type="checkbox" checked={multiStage} onChange={(e) => setMultiStage(e.target.checked)} />
-          <span className="check-box"><Icon name="check" size={18} /></span>
-        </label>
+        <div className="chips" role="group" aria-label="Muskelgruppe">
+          {MUSCLES.map((m) => (
+            <button type="button" key={m} aria-pressed={muscle === m} onClick={() => setMuscle(muscle === m ? undefined : m)}>{m}</button>
+          ))}
+        </div>
+        <CheckRow title="Einarmig" sub="Ohne Haken: beidarmig" checked={oneArm} onChange={setOneArm} />
+        <CheckRow title="Multi-Stage-Gewicht" sub="Gewicht auf 3 Stufen verteilen" checked={multiStage} onChange={setMultiStage} />
       </div>
       {duplicate && <p className="note">Diese Übung gibt es schon.</p>}
       {revive && <p className="note">Diese Übung gab es schon einmal. Ihr Verlauf wird wiederhergestellt.</p>}
@@ -80,16 +95,26 @@ export function ExercisePicker({ onPick, onClose }: { onPick: (ids: string[]) =>
             <Icon name="plus" size={20} />
             <span className="row-title">{query.trim() && !shown.length ? `„${query.trim()}“ anlegen` : 'Neue Übung'}</span>
           </button>
-          {shown.map((e) => {
-            const n = picked.indexOf(e.id)
-            return (
-              <button type="button" key={e.id} className="row" aria-pressed={n >= 0} onClick={() => toggle(e.id)}>
-                <span className="row-main"><span className="row-title">{e.name}</span></span>
-                <span className={`pick ${n >= 0 ? 'on' : ''}`}>{n >= 0 && n + 1}</span>
-              </button>
-            )
-          })}
         </div>
+        {byMuscle(shown).map(([title, group]) => (
+          <section className="group" key={title}>
+            <h3>{title}</h3>
+            <div className="list">
+              {group.map((e) => {
+                const n = picked.indexOf(e.id)
+                return (
+                  <button type="button" key={e.id} className="row" aria-pressed={n >= 0} onClick={() => toggle(e.id)}>
+                    <span className="row-main">
+                      <span className="row-title">{e.name}</span>
+                      {e.oneArm && <span className="row-sub">Einarmig</span>}
+                    </span>
+                    <span className={`pick ${n >= 0 ? 'on' : ''}`}>{n >= 0 && n + 1}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+        ))}
       </Sheet>
       {creating && (
         <ExerciseForm initialName={shown.length ? '' : query.trim()} onClose={() => setCreating(false)}

@@ -235,6 +235,13 @@ dialog::backdrop { background: rgb(0 0 0 / 0.65); animation: fade 0.2s; }
 .sheet-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 8px 20px calc(env(safe-area-inset-bottom) + 32px); }
 .sheet-label { font-size: 15px; color: var(--muted); font-weight: 500; margin-top: 24px; }
 .fields { display: grid; gap: 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0; }
+.chips button { min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--fill-strong); font-size: 15px; font-weight: 500; }
+.chips button[aria-pressed='true'] { background: var(--text); color: #000; font-weight: 600; }
+.group { margin-top: 28px; }
+.group h2, .group h3 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+.tags { display: flex; align-items: center; gap: 4px; min-height: 44px; color: var(--muted); font-size: 15px; }
+.focus-arm { margin-top: 6px; font-size: 15px; font-weight: 600; }
 .field { display: block; width: 100%; padding: 15px 16px; resize: none; border-radius: 14px; background: var(--fill-strong); }
 .form-row { display: flex; align-items: center; justify-content: space-between; min-height: 54px; padding: 0 16px; border-radius: 14px; background: var(--fill-strong); }
 .form-row input { text-align: right; min-height: 44px; min-width: 0; font-weight: 600; }

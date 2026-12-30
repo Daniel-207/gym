@@ -1,6 +1,6 @@
 import { db } from './db.ts'
 import { addDays, isoDay } from './format.ts'
-import type { Workout } from './types.ts'
+import { MUSCLES, type Workout } from './types.ts'
 
 const LAST_KEY = 'gym:lastBackup'
 export const lastBackup = () => Number(localStorage.getItem(LAST_KEY)) || null
@@ -50,7 +50,8 @@ const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
 const isNumOrNull = (v: unknown) => v === null || isNum(v)
 const isDay = (v: unknown) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v)
 const CHECKS: Record<(typeof TABLES)[number], (r: any) => boolean> = {
-  exercises: (r) => isStr(r.id) && isStr(r.name) && isStr(r.description) && (r.kind === undefined || r.kind === 'triple'),
+  exercises: (r) => isStr(r.id) && isStr(r.name) && isStr(r.description) && (r.kind === undefined || r.kind === 'triple') &&
+    (r.muscle === undefined || MUSCLES.includes(r.muscle)) && (r.oneArm === undefined || typeof r.oneArm === 'boolean'),
   templates: (r) => isStr(r.id) && isStr(r.name) && Array.isArray(r.exerciseIds) && r.exerciseIds.every(isStr),
   workouts: (r) =>
     isStr(r.id) && isStr(r.name) && isNum(r.startedAt) && isNumOrNull(r.finishedAt) &&

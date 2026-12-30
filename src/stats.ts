@@ -1,4 +1,5 @@
-import type { SetEntry, Split, Workout } from './types.ts'
+import { MUSCLES } from './types.ts'
+import type { SetEntry, Split, Workout, Muscle } from './types.ts'
 
 export type Metric = 'strength' | 'weight6'
 export interface Point { t: number; v: number }
@@ -122,6 +123,13 @@ export function pullForward(w: Workout, id: string) {
     w.items = move(w.items, from, untouched(w.items[now]) ? now : now + 1)
   }
   w.current = id
+}
+
+/** Übungen nach Muskelgruppe in fester Reihenfolge, ohne Gruppe zuletzt. Leere Gruppen entfallen. */
+export function byMuscle<T extends { muscle?: Muscle }>(exercises: T[]): [title: string, exercises: T[]][] {
+  return [...MUSCLES, undefined]
+    .map((m): [string, T[]] => [m ?? 'Ohne Muskelgruppe', exercises.filter((e) => e.muscle === m)])
+    .filter(([, list]) => list.length > 0)
 }
 
 export function move<T>(list: T[], from: number, to: number): T[] {
