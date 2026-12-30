@@ -160,6 +160,10 @@ button.row:active { opacity: 0.6; }
 .focus { animation: step 0.22s ease-out; }
 .focus-name { display: flex; align-items: center; gap: 6px; font-size: 32px; line-height: 1.12; font-weight: 600; letter-spacing: -0.03em; text-align: left; overflow-wrap: anywhere; }
 .focus-name svg { color: var(--faint); flex: none; }
+.stronger { margin-top: 28px; }
+.stronger h3 { font-size: 15px; font-weight: 500; color: var(--muted); margin-bottom: 8px; }
+.stronger .segmented button { height: 44px; border-radius: 22px; background: var(--fill); }
+.stronger .segmented button[aria-pressed='true'] { background: var(--text); color: #000; }
 .focus-setup { margin-top: 8px; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
 .block-title { display: flex; align-items: baseline; justify-content: space-between; margin: 28px 0 8px; }
 .block-title span { font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--muted); }

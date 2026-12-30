@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { byMuscle, cleaned, currentIndex, filledWeight, hintFor as hint, isComplete, move, nextOpen, postpone, progress, pullForward, sessionsOf, splitTotal, strength } from './stats.ts'
+import { byMuscle, cleaned, currentIndex, filledWeight, hintFor as hint, isComplete, move, nextOpen, postpone, progress, pullForward, sessionsOf, splitTotal, startArm, strength } from './stats.ts'
 import { addDays, fmtSet, parseNumber, signed, weekStart } from './format.ts'
 import { backupDue, parseBackup } from './backup.ts'
 import type { SetEntry, Split, Workout } from './types.ts'
@@ -118,6 +118,21 @@ test('Muskelgruppen', () => {
   assert.equal(parseBackup(backup({})).exercises.length, 1)
   assert.equal(parseBackup(backup({ muscle: 'Rücken', oneArm: true })).exercises[0].muscle, 'Rücken')
   assert.throws(() => parseBackup(backup({ muscle: 'Nase' })))
+})
+
+test('Stärkerer Arm', () => {
+  const on = (id: string, t: number, stronger?: 'left' | 'equal' | 'right') => {
+    const x = w(id, t, [s(10, 8)])
+    x.items[0].stronger = stronger
+    return x
+  }
+  const arm = (...list: Workout[]) => startArm(sessionsOf(list, 'a'))
+  assert.equal(arm(on('1', 1)), null)
+  assert.equal(arm(on('1', 1, 'left')), 'rechts')
+  assert.equal(arm(on('1', 1, 'left'), on('2', 2, 'right')), 'links')
+  assert.equal(arm(on('1', 1, 'right'), on('2', 2)), 'links')
+  assert.equal(arm(on('1', 1, 'right'), on('2', 2, 'equal')), null)
+  assert.equal(cleaned(on('1', 1, 'left')).items[0].stronger, 'left')
 })
 
 test('Zahlen', () => {

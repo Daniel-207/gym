@@ -36,10 +36,14 @@ export interface SetEntry {
   assisted: number | null
 }
 
+export type Stronger = 'left' | 'equal' | 'right'
+
 export interface WorkoutItem {
   id: string
   exerciseId: string
   sets: SetEntry[]
+  /** Nur bei einarmigen Übungen: welcher Arm an dem Tag stärker war. */
+  stronger?: Stronger
 }
 
 export interface Workout {

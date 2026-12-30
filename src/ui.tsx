@@ -72,7 +72,7 @@ export function Row({ title, sub, value, onClick, chevron = true }: {
 }
 
 export function Segmented<T extends string>({ value, options, onChange, label }: {
-  value: T; options: [T, string][]; onChange: (v: T) => void; label: string
+  value: T | undefined; options: [T, string][]; onChange: (v: T) => void; label: string
 }) {
   return (
     <div className="segmented" role="group" aria-label={label}>

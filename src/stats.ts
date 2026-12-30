@@ -1,9 +1,9 @@
 import { MUSCLES } from './types.ts'
-import type { SetEntry, Split, Workout, Muscle } from './types.ts'
+import type { SetEntry, Split, Workout, Muscle, Stronger } from './types.ts'
 
 export type Metric = 'strength' | 'weight6'
 export interface Point { t: number; v: number }
-export interface Session { workoutId: string; t: number; sets: SetEntry[] }
+export interface Session { workoutId: string; t: number; sets: SetEntry[]; stronger?: Stronger }
 
 /** Ein Satz zählt, sobald Gewicht und mindestens eine Wiederholung eingetragen sind. */
 export function isComplete(s: SetEntry): boolean {
@@ -39,9 +39,16 @@ export function sessionsOf(workouts: Workout[], exerciseId: string, before = Inf
       workoutId: w.id,
       t: w.startedAt,
       sets: w.items.filter((i) => i.exerciseId === exerciseId).flatMap((i) => i.sets).filter(isComplete),
+      stronger: w.items.find((i) => i.exerciseId === exerciseId && i.stronger)?.stronger,
     }))
     .filter((s) => s.sets.length > 0)
     .sort((a, b) => b.t - a.t)
+}
+
+/** Einarmig beginnt man mit dem schwächeren Arm. Es zählt die letzte Angabe, auch wenn sie beim letzten Mal fehlte. */
+export function startArm(sessions: Session[]): string | null {
+  const known = sessions.find((s) => s.stronger)?.stronger
+  return known === 'left' ? 'rechts' : known === 'right' ? 'links' : null
 }
 
 /** Bester Wert pro Einheit, älteste zuerst. */

@@ -59,6 +59,7 @@ const CHECKS: Record<(typeof TABLES)[number], (r: any) => boolean> = {
     (r.planned === undefined || isDay(r.planned)) && Array.isArray(r.items) &&
     r.items.every((i: any) =>
       isStr(i?.id) && isStr(i.exerciseId) && Array.isArray(i.sets) &&
+      (i.stronger === undefined || ['left', 'equal', 'right'].includes(i.stronger)) &&
       i.sets.every((s: any) => isStr(s?.id) && isNumOrNull(s.weight) && isNumOrNull(s.reps) && isNumOrNull(s.assisted) &&
         (s.split === undefined || (Array.isArray(s.split) && s.split.length === 3 && s.split.every(isNumOrNull))))),
   bodyWeights: (r) => isDay(r.date) && isNum(r.weight),

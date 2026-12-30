@@ -3,9 +3,9 @@ import { useData } from '../data.tsx'
 import { db, editWorkout, finishWorkout, newItem, newSet, replanWorkout, setCurrent, startPlanned } from '../db.ts'
 import { count, fmt, fmtDate, fmtSet } from '../format.ts'
 import { back, go } from '../router.ts'
-import { currentIndex, filledWeight, hasInput, hintFor, isComplete, move, nextOpen, postpone, pullForward, sessionsOf, splitTotal } from '../stats.ts'
-import type { SetEntry, Split, Workout, WorkoutItem } from '../types.ts'
-import { ask, Icon, IconButton, NumberInput, Sheet, SortableList, SubPage } from '../ui.tsx'
+import { currentIndex, filledWeight, hasInput, hintFor, isComplete, move, nextOpen, postpone, pullForward, sessionsOf, splitTotal, startArm } from '../stats.ts'
+import type { SetEntry, Split, Stronger, Workout, WorkoutItem } from '../types.ts'
+import { ask, Icon, IconButton, NumberInput, Segmented, Sheet, SortableList, SubPage } from '../ui.tsx'
 import { ExercisePicker } from './ExerciseSheets.tsx'
 import { TemplateForm } from './TemplateDetail.tsx'
 
@@ -209,7 +209,9 @@ function FocusView({ workout, index, nameOf, onAdd, onChange, onFinish }: {
   const { workouts, exerciseById } = useData()
   const item = workout.items[index]
   const next = workout.items[nextOpen(workout, index)]
-  const last = sessionsOf(workouts, item.exerciseId, workout.startedAt)[0]
+  const sessions = sessionsOf(workouts, item.exerciseId, workout.startedAt)
+  const last = sessions[0]
+  const arm = startArm(sessions)
   const setup = exerciseById.get(item.exerciseId)?.description.trim()
   const done = item.sets.some(hasInput)
   const triple = exerciseById.get(item.exerciseId)?.kind === 'triple'
@@ -236,7 +238,7 @@ function FocusView({ workout, index, nameOf, onAdd, onChange, onFinish }: {
         <button className="focus-name" onClick={() => go(`/exercise/${item.exerciseId}`)}>
           {nameOf(item.exerciseId)}<Icon name="chevron" size={22} />
         </button>
-        {exerciseById.get(item.exerciseId)?.oneArm && <p className="focus-arm">Einarmig</p>}
+        {exerciseById.get(item.exerciseId)?.oneArm && <p className="focus-arm">Einarmig{arm && `, mit ${arm} anfangen`}</p>}
         {setup && <p className="focus-setup">{setup}</p>}
 
         <h2 className="block-title">Letztes Mal{last && <span>{fmtDate(last.t)}</span>}</h2>
@@ -267,6 +269,7 @@ function FocusView({ workout, index, nameOf, onAdd, onChange, onFinish }: {
 
         <h2 className="block-title">Heute</h2>
         <SetTable workout={workout} item={item} last={last?.sets} />
+        <StrongerArm workout={workout} item={item} />
       </div>
 
       <div className="focus-bar">
@@ -317,7 +320,26 @@ function ExerciseCard({ workout, item, name }: { workout: Workout; item: Workout
       </p>
 
       <SetTable workout={workout} item={item} last={last?.sets} />
+      <StrongerArm workout={workout} item={item} />
     </section>
+  )
+}
+
+const ARMS: [Stronger, string][] = [['left', 'Links'], ['equal', 'Gleich'], ['right', 'Rechts']]
+
+/** Bei einarmigen Übungen, sobald ein Satz eingetragen ist. Nochmal tippen nimmt die Angabe zurück. */
+function StrongerArm({ workout, item }: { workout: Workout; item: WorkoutItem }) {
+  const oneArm = useData().exerciseById.get(item.exerciseId)?.oneArm
+  if (!oneArm || !(item.stronger || item.sets.some(isComplete))) return null
+  return (
+    <div className="stronger">
+      <h3>Welcher Arm war stärker?</h3>
+      <Segmented label="Stärkerer Arm" value={item.stronger} options={ARMS} onChange={(v) =>
+        editWorkout(workout.id, (w) => {
+          const i = w.items.find((x) => x.id === item.id)
+          if (i) i.stronger = i.stronger === v ? undefined : v
+        })} />
+    </div>
   )
 }
 
