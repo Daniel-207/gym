@@ -219,6 +219,9 @@ dialog::backdrop { background: rgb(0 0 0 / 0.65); animation: fade 0.2s; }
   position: fixed; inset: calc(env(safe-area-inset-top) + 12px) 0 0; width: 100%; max-width: 600px; height: auto; margin: 0 auto;
   background: var(--raised); border-radius: 24px 24px 0 0; animation: rise 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); overflow: hidden;
 }
+/* React setzt className nicht neu, solange sie gleich bleibt, deshalb bleibt "fitted" erhalten. */
+.sheet.fitted { top: calc(var(--view-top) + env(safe-area-inset-top) + 12px); bottom: auto; height: calc(var(--view-height) - env(safe-area-inset-top) - 12px); }
+.sheet.fitted .sheet-body { padding-bottom: 20px; }
 .sheet .sort-row { background: var(--raised); }
 .sheet .sort-row.lifted, .sheet .search, .sheet .secondary { background: var(--fill-strong); }
 .sheet-inner { height: 100%; display: flex; flex-direction: column; }
@@ -248,7 +251,8 @@ dialog::backdrop { background: rgb(0 0 0 / 0.65); animation: fade 0.2s; }
 .actions-text { color: var(--muted); margin-bottom: 10px; }
 .actions-text strong { display: block; color: var(--text); font-size: 20px; letter-spacing: -0.015em; margin-bottom: 4px; }
 
-@keyframes rise { from { transform: translateY(100%); } }
+/* Nur ein kurzer Weg: Liegt ein Feld beim Fokussieren außerhalb des Bildschirms, scrollt iOS dorthin. */
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 @keyframes step { from { opacity: 0; transform: translateX(24px); } }
 @keyframes fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

@@ -129,7 +129,26 @@ function Dialog({ className, label, onClose, children }: {
   useLayoutEffect(() => {
     const el = ref.current!
     if (!el.open) el.showModal()
-    ;(el.querySelector<HTMLElement>('[data-autofocus]') ?? el).focus()
+    ;(el.querySelector<HTMLElement>('[data-autofocus]') ?? el).focus({ preventScroll: true })
+  }, [])
+  // iOS verkleinert bei offener Tastatur nur den sichtbaren Ausschnitt und verschiebt ihn. Das Blatt folgt ihm.
+  useLayoutEffect(() => {
+    const el = ref.current!
+    const vv = window.visualViewport
+    if (!vv) return
+    const fit = () => {
+      if (vv.scale > 1.01) return
+      el.classList.toggle('fitted', vv.offsetTop > 1 || document.documentElement.clientHeight - vv.height > 100)
+      el.style.setProperty('--view-top', `${vv.offsetTop}px`)
+      el.style.setProperty('--view-height', `${vv.height}px`)
+    }
+    fit()
+    vv.addEventListener('resize', fit)
+    vv.addEventListener('scroll', fit)
+    return () => {
+      vv.removeEventListener('resize', fit)
+      vv.removeEventListener('scroll', fit)
+    }
   }, [])
   return (
     <dialog ref={ref} tabIndex={-1} className={className} aria-label={label}
