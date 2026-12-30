@@ -1,7 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { BodyWeight, Exercise, SetEntry, Template, Workout, WorkoutItem } from './types.ts'
 import { dayToTime } from './format.ts'
-import { cleaned } from './stats.ts'
+import { armToSets, cleaned } from './stats.ts'
 
 export const db = new Dexie('gym') as Dexie & {
   exercises: EntityTable<Exercise, 'id'>
@@ -26,6 +26,13 @@ const starterTemplates = (existing: Template[] = []): Template[] =>
 db.version(2).upgrade(async (tx) => {
   const table = tx.table<Template>('templates')
   await table.bulkAdd(starterTemplates(await table.toArray()))
+})
+db.version(3).upgrade(async (tx) => {
+  const exercises = await tx.table<Exercise>('exercises').toArray()
+  const workouts = await tx.table<Workout>('workouts').toArray()
+  armToSets(exercises, workouts)
+  await tx.table('exercises').bulkPut(exercises)
+  await tx.table('workouts').bulkPut(workouts)
 })
 db.on('populate', (tx) => { tx.table('templates').bulkAdd(starterTemplates()) })
 
@@ -76,7 +83,7 @@ export async function saveTemplate(name: string, exerciseIds: string[]): Promise
   return id
 }
 
-export async function createExercise(values: Pick<Exercise, 'name' | 'description' | 'kind' | 'muscle' | 'oneArm'>): Promise<string> {
+export async function createExercise(values: Pick<Exercise, 'name' | 'description' | 'kind' | 'muscle'>): Promise<string> {
   const id = uid()
   await db.exercises.add({ id, ...values, createdAt: Date.now() })
   return id

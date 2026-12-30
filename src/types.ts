@@ -9,8 +9,6 @@ export interface Exercise {
   /** 'triple': Gerät, bei dem sich das Gewicht auf 3 Stufen verteilt. Fehlt bei normalen Übungen. */
   kind?: 'triple'
   muscle?: Muscle
-  /** Einarmige Übung. Fehlt bei beidarmigen. */
-  oneArm?: boolean
   /** Gelöscht, aber für den Verlauf alter Trainings noch vorhanden. */
   archived?: boolean
 }
@@ -34,6 +32,8 @@ export interface SetEntry {
   reps: number | null
   /** Zusätzliche Wiederholungen mit Hilfe. */
   assisted: number | null
+  /** true = Single (einarmig), false = Double. Fehlt, solange der Satz noch unberührt ist. */
+  oneArm?: boolean
 }
 
 export type Stronger = 'left' | 'equal' | 'right'
@@ -42,7 +42,7 @@ export interface WorkoutItem {
   id: string
   exerciseId: string
   sets: SetEntry[]
-  /** Nur bei einarmigen Übungen: welcher Arm an dem Tag stärker war. */
+  /** Nur mit Single-Sätzen: welcher Arm an dem Tag stärker war. */
   stronger?: Stronger
 }
 

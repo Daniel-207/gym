@@ -54,4 +54,4 @@ export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ?
 export const fmtSplit = (s: SetEntry) => s.split?.map((v) => fmt(v ?? 0)).join('/')
 
 export const fmtSet = (s: SetEntry) =>
-  `${fmt(s.weight ?? 0)}${s.split ? ` (${fmtSplit(s)})` : ''} × ${s.reps ?? 0}${s.assisted ? ` +${s.assisted}` : ''}`
+  `${fmt(s.weight ?? 0)}${s.split ? ` (${fmtSplit(s)})` : ''} × ${s.reps ?? 0}${s.assisted ? ` +${s.assisted}` : ''}${s.oneArm ? ' Single' : ''}`

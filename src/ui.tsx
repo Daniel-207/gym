@@ -211,14 +211,23 @@ export function SortableList({ items, onMove, onRemove, onSelect }: {
   onMove: (from: number, to: number) => void
   onRemove: (index: number) => void
 }) {
-  const ROW = onSelect ? 66 : 52
   const [list, setList] = useState(items)
-  const [drag, setDrag] = useState<{ from: number; dy: number; startY: number } | null>(null)
+  const [drag, setDrag] = useState<{ from: number; dy: number; startY: number; heights: number[] } | null>(null)
   const signature = JSON.stringify(items)
   useEffect(() => setList(items), [signature])
 
-  const target = (d: { from: number; dy: number }) =>
-    Math.max(0, Math.min(list.length - 1, Math.round(d.from + d.dy / ROW)))
+  // Zeilen sind bei langen Namen unterschiedlich hoch. Getauscht wird, sobald die halbe Nachbarzeile überfahren ist.
+  const target = ({ from, dy, heights }: { from: number; dy: number; heights: number[] }) => {
+    const step = dy > 0 ? 1 : -1
+    let at = from
+    let rest = Math.abs(dy)
+    while (heights[at + step] !== undefined && rest > heights[at + step] / 2) {
+      at += step
+      rest -= heights[at]
+    }
+    return at
+  }
+  const sum = (h: number[]) => h.reduce((a, b) => a + b, 0)
   const commit = (from: number, to: number) => {
     if (from === to) return
     setList(move(list, from, to))
@@ -231,13 +240,14 @@ export function SortableList({ items, onMove, onRemove, onSelect }: {
       {list.map((item, i) => {
         let y = 0
         if (drag && to !== null) {
-          if (i === drag.from) y = Math.max(-i * ROW, Math.min((list.length - 1 - i) * ROW, drag.dy))
-          else if (i > drag.from && i <= to) y = -ROW
-          else if (i < drag.from && i >= to) y = ROW
+          const own = drag.heights[drag.from]
+          if (i === drag.from) y = Math.max(-sum(drag.heights.slice(0, i)), Math.min(sum(drag.heights.slice(i + 1)), drag.dy))
+          else if (i > drag.from && i <= to) y = -own
+          else if (i < drag.from && i >= to) y = own
         }
         return (
           <div key={item.id} className={`sort-row ${drag?.from === i ? 'lifted' : ''}`}
-            style={{ height: ROW, transform: y ? `translateY(${y}px)` : undefined }}>
+            style={{ minHeight: onSelect ? 66 : 52, transform: y ? `translateY(${y}px)` : undefined }}>
             <button type="button" className="remove" aria-label={`${item.name} entfernen`} onClick={() => onRemove(i)}>
               <Icon name="minus" size={18} />
             </button>
@@ -249,7 +259,8 @@ export function SortableList({ items, onMove, onRemove, onSelect }: {
             <button type="button" className="grip" aria-label={`${item.name} verschieben`}
               onPointerDown={(e: PointerEvent) => {
                 e.currentTarget.setPointerCapture(e.pointerId)
-                setDrag({ from: i, dy: 0, startY: e.clientY })
+                const rows = [...e.currentTarget.closest('.sortable')!.children] as HTMLElement[]
+                setDrag({ from: i, dy: 0, startY: e.clientY, heights: rows.map((r) => r.offsetHeight) })
               }}
               onPointerMove={(e) => drag && setDrag({ ...drag, dy: e.clientY - drag.startY })}
               onPointerUp={() => { if (drag) { commit(drag.from, target(drag)); setDrag(null) } }}

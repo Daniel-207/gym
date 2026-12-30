@@ -4,12 +4,14 @@ import { useData } from '../data.tsx'
 import { db, removeExercise } from '../db.ts'
 import { fmt, fmt1, fmtDate, fmtSplit } from '../format.ts'
 import { back, go } from '../router.ts'
-import { progress, sessionsOf, type Metric } from '../stats.ts'
+import { mostlySingle, ofArm, progress, sessionsOf, type Metric } from '../stats.ts'
 import type { Exercise } from '../types.ts'
 import { ask, Icon, IconButton, Section, Segmented, SubPage } from '../ui.tsx'
 import { ExerciseForm } from './ExerciseSheets.tsx'
 
 const METRICS: [Metric, string][] = [['strength', 'Kraftwert'], ['weight6', 'Gewicht ab 6 Wdh.']]
+type Arm = 'double' | 'single'
+const ARMS: [Arm, string][] = [['double', 'Double'], ['single', 'Single']]
 const EXPLAIN: Record<Metric, string> = {
   strength: 'Verbindet Gewicht und Wiederholungen: das geschätzte Gewicht, das du einmal schaffen würdest. Es zählt der beste Satz pro Training, ohne Wiederholungen mit Hilfe.',
   weight6: 'Das höchste Gewicht pro Training, das du mindestens 6-mal ohne Hilfe geschafft hast.',
@@ -47,13 +49,16 @@ function SetupNote({ exercise }: { exercise: Exercise }) {
 export function ExerciseDetail({ id }: { id: string }) {
   const { exerciseById, workouts } = useData()
   const [metric, setMetric] = useState<Metric>('strength')
+  const [arm, setArm] = useState<Arm>()
   const [range, setRange] = useState<Range>('all')
   const [editing, setEditing] = useState(false)
   const exercise = exerciseById.get(id)
   if (!exercise) return <SubPage parent="/exercises"><p className="note">Diese Übung gibt es nicht mehr.</p></SubPage>
 
   const sessions = sessionsOf(workouts, id)
-  const all = progress(sessions, metric)
+  const both = ofArm(sessions, true).length > 0 && ofArm(sessions, false).length > 0
+  const shownArm = (both && arm) || (mostlySingle(sessions) ? 'single' : 'double')
+  const all = progress(ofArm(sessions, shownArm === 'single'), metric)
   const points = inRange(all, range)
   const best = all.length ? all.reduce((a, b) => (b.v > a.v ? b : a)) : null
   const label = METRICS.find(([m]) => m === metric)![1]
@@ -76,7 +81,7 @@ export function ExerciseDetail({ id }: { id: string }) {
       <h1 className="detail-title">{exercise.name}</h1>
       {!exercise.archived && (
         <button className="tags" onClick={() => setEditing(true)}>
-          {[exercise.muscle ?? 'Muskelgruppe wählen', exercise.oneArm ? 'Einarmig' : 'Beidarmig'].join(' · ')}<Icon name="chevron" size={16} />
+          {exercise.muscle ?? 'Muskelgruppe wählen'}<Icon name="chevron" size={16} />
         </button>
       )}
       <SetupNote key={id} exercise={exercise} />
@@ -85,6 +90,7 @@ export function ExerciseDetail({ id }: { id: string }) {
         <div className="empty"><p>Sobald du diese Übung trainiert hast, siehst du hier deinen Verlauf.</p></div>
       ) : (
         <>
+          {both && <Segmented label="Single oder Double" value={shownArm} options={ARMS} onChange={setArm} />}
           {points.length ? (
             <LineChart points={points} label={label} action={
               <button className="info" aria-label={`Was bedeutet ${label}?`}
@@ -110,7 +116,7 @@ export function ExerciseDetail({ id }: { id: string }) {
                   <span className="history-date">{fmtDate(s.t)}</span>
                   <span className="history-sets">
                     {s.sets.map((x) => (
-                      <span key={x.id}><b>{fmt(x.weight!)} kg</b>{x.split && <em> ({fmtSplit(x)})</em>} × {x.reps ?? 0}{x.assisted ? <em> +{x.assisted} mit Hilfe</em> : null}</span>
+                      <span key={x.id}><b>{fmt(x.weight!)} kg</b>{x.split && <em> ({fmtSplit(x)})</em>} × {x.reps ?? 0}{x.assisted ? <em> +{x.assisted} mit Hilfe</em> : null}{x.oneArm && <em> Single</em>}</span>
                     ))}
                   </span>
                 </button>

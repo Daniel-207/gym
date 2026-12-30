@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { byMuscle, cleaned, currentIndex, filledWeight, hintFor as hint, isComplete, move, nextOpen, postpone, progress, pullForward, sessionsOf, splitTotal, startArm, strength } from './stats.ts'
+import { armToSets, byMuscle, cleaned, currentIndex, filledWeight, hintFor as hint, isComplete, isSingle, mostlySingle, move, nextOpen, ofArm, postpone, progress, pullForward, sessionsOf, splitTotal, startArm, strength } from './stats.ts'
 import { addDays, fmtSet, parseNumber, signed, weekStart } from './format.ts'
 import { backupDue, parseBackup } from './backup.ts'
 import type { SetEntry, Split, Workout } from './types.ts'
@@ -124,6 +124,7 @@ test('Stärkerer Arm', () => {
   const on = (id: string, t: number, stronger?: 'left' | 'equal' | 'right') => {
     const x = w(id, t, [s(10, 8)])
     x.items[0].stronger = stronger
+    x.items[0].sets[0].oneArm = true
     return x
   }
   const arm = (...list: Workout[]) => startArm(sessionsOf(list, 'a'))
@@ -133,6 +134,41 @@ test('Stärkerer Arm', () => {
   assert.equal(arm(on('1', 1, 'right'), on('2', 2)), 'links')
   assert.equal(arm(on('1', 1, 'right'), on('2', 2, 'equal')), null)
   assert.equal(cleaned(on('1', 1, 'left')).items[0].stronger, 'left')
+})
+
+test('Single und Double', () => {
+  const one = (weight: number | null, reps: number | null) => ({ ...s(weight, reps), oneArm: true })
+  const two = (weight: number | null, reps: number | null) => ({ ...s(weight, reps), oneArm: false })
+  const empty = s(null, null)
+  const last = [two(60, 10), one(30, 8)]
+  // Ohne Angabe wie letztes Mal.
+  assert.deepEqual([0, 1, 2].map((n) => isSingle([empty, empty, empty], n, last)), [false, true, true])
+  // Heute anders begonnen: gilt auch für die nächsten Sätze.
+  assert.equal(isSingle([one(28, 8), empty], 1, [two(60, 10), two(60, 9)]), true)
+  assert.equal(isSingle([one(28, 8), two(null, null)], 1, last), false)
+  // Graue Werte nur aus Sätzen derselben Art.
+  assert.equal(hint([one(null, null)], 0, last).weight, 30)
+  assert.equal(hint([one(null, null)], 0, [two(60, 10)]).weight, null)
+  assert.equal(hint([two(62, 9), empty], 1, last).weight, 30)
+  assert.equal(hint([one(28, 8), empty], 1, [two(60, 10), two(60, 9)]).weight, 28)
+
+  const sessions = sessionsOf([w('1', 1, [two(60, 10), one(30, 8)]), w('2', 2, [one(32, 8)])], 'a')
+  assert.equal(mostlySingle(sessions), true)
+  assert.deepEqual(progress(ofArm(sessions, true), 'weight6').map((p) => p.v), [30, 32])
+  assert.deepEqual(progress(ofArm(sessions, false), 'weight6').map((p) => p.v), [60])
+  const noSingle = w('1', 1, [two(60, 10)])
+  noSingle.items[0].stronger = 'left'
+  assert.equal(cleaned(noSingle).items[0].stronger, undefined)
+
+  // Alte Angabe an der Übung wandert in die Sätze und überschreibt neue nicht.
+  const ex = [{ id: 'a', name: 'A', description: '', createdAt: 1, oneArm: true }]
+  const old = [w('1', 1, [s(10, 8), two(20, 8), empty])]
+  armToSets(ex, old)
+  assert.deepEqual(old[0].items[0].sets.map((x) => x.oneArm), [true, false, true])
+  assert.equal('oneArm' in ex[0], false)
+  const plain = [w('1', 1, [s(10, 8), s(null, null)])]
+  armToSets([{ id: 'a', name: 'A', description: '', createdAt: 1 }], plain)
+  assert.deepEqual(plain[0].items[0].sets.map((x) => x.oneArm), [false, undefined])
 })
 
 test('Zahlen', () => {

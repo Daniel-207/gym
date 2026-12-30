@@ -1,5 +1,5 @@
 import { MUSCLES } from './types.ts'
-import type { SetEntry, Split, Workout, Muscle, Stronger } from './types.ts'
+import type { Exercise, SetEntry, Split, Workout, Muscle, Stronger } from './types.ts'
 
 export type Metric = 'strength' | 'weight6'
 export interface Point { t: number; v: number }
@@ -61,12 +61,25 @@ export function progress(sessions: Session[], metric: Metric): Point[] {
     .sort((a, b) => a.t - b.t)
 }
 
-/** Graue Vorschlagswerte für einen Satz: letztes Training, sonst der Satz davor. */
-export function hintFor(sets: SetEntry[], index: number, last: SetEntry[] = []) {
-  const prev = sets[index - 1]
-  const same = last[index]
-  // Wurde heute bereits ein anderes Gewicht gewählt als letztes Mal, gilt das heutige.
+/** Single oder Double: die eigene Angabe, sonst wie letztes Mal, außer es wurde heute schon anders begonnen. */
+export function isSingle(sets: SetEntry[], index: number, last: SetEntry[] = []): boolean {
+  const own = sets[index]?.oneArm
+  if (own !== undefined) return own
+  if (index === 0) return !!last[0]?.oneArm
+  const prev = isSingle(sets, index - 1, last)
   const before = last[index - 1]
+  if (!last[index] || (before && prev !== !!before.oneArm)) return prev
+  return !!last[index].oneArm
+}
+
+/** Graue Werte für einen Satz: letztes Mal oder der Satz davor. Single und Double werden nie vermischt. */
+export function hintFor(sets: SetEntry[], index: number, last: SetEntry[] = []) {
+  const single = isSingle(sets, index, last)
+  const fits = (s?: SetEntry) => (s && !!s.oneArm === single ? s : undefined)
+  const prev = index > 0 && isSingle(sets, index - 1, last) === single ? sets[index - 1] : undefined
+  const same = fits(last[index]) ?? (prev ? undefined : last.find(fits))
+  // Wurde heute bereits ein anderes Gewicht gewählt als letztes Mal, gilt das heutige.
+  const before = fits(last[index - 1])
   const changedToday = prev && prev.weight !== null &&
     (prev.weight !== before?.weight || String(prev.split) !== String(before?.split))
   const source = changedToday || !same ? prev : same
@@ -74,6 +87,26 @@ export function hintFor(sets: SetEntry[], index: number, last: SetEntry[] = []) 
     weight: source?.weight ?? null,
     split: source?.split,
     reps: same?.reps ?? prev?.reps ?? null,
+  }
+}
+
+/** Nur die Single- oder nur die Double-Sätze, denn ihre Gewichte sind nicht vergleichbar. */
+export function ofArm(sessions: Session[], single: boolean): Session[] {
+  return sessions.map((s) => ({ ...s, sets: s.sets.filter((x) => !!x.oneArm === single) })).filter((s) => s.sets.length > 0)
+}
+
+/** Die Art, in der die Übung öfter gemacht wurde. */
+export const mostlySingle = (sessions: Session[]) => ofArm(sessions, true).length > ofArm(sessions, false).length
+
+/** Früher galt „Einarmig“ für die ganze Übung. Überträgt die Angabe auf die Sätze. */
+export function armToSets(exercises: Exercise[], workouts: Workout[]) {
+  const single = new Set<string>()
+  for (const e of exercises as (Exercise & { oneArm?: boolean })[]) {
+    if (e.oneArm) single.add(e.id)
+    delete e.oneArm
+  }
+  for (const i of workouts.flatMap((w) => w.items)) {
+    for (const s of i.sets) if (single.has(i.exerciseId) || hasInput(s)) s.oneArm ??= single.has(i.exerciseId)
   }
 }
 
@@ -92,8 +125,9 @@ export function cleaned({ current: _, ...w }: Workout): Workout {
     ...w,
     items: w.items
       .map((i) => ({ ...i, sets: i.sets.filter(isComplete).map((s) => ({
-        ...s, reps: s.reps ?? 0, ...(s.split && { split: s.split.map((v) => v ?? 0) as Split }),
+        ...s, reps: s.reps ?? 0, oneArm: !!s.oneArm, ...(s.split && { split: s.split.map((v) => v ?? 0) as Split }),
       })) }))
+      .map(({ stronger, ...i }) => (stronger && i.sets.some((s) => s.oneArm) ? { ...i, stronger } : i))
       .filter((i) => i.sets.length > 0),
   }
 }

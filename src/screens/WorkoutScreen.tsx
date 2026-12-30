@@ -3,7 +3,7 @@ import { useData } from '../data.tsx'
 import { db, editWorkout, finishWorkout, newItem, newSet, replanWorkout, setCurrent, startPlanned } from '../db.ts'
 import { count, fmt, fmtDate, fmtSet } from '../format.ts'
 import { back, go } from '../router.ts'
-import { currentIndex, filledWeight, hasInput, hintFor, isComplete, move, nextOpen, postpone, pullForward, sessionsOf, splitTotal, startArm } from '../stats.ts'
+import { currentIndex, filledWeight, hasInput, hintFor, isComplete, isSingle, move, nextOpen, postpone, pullForward, sessionsOf, splitTotal, startArm } from '../stats.ts'
 import type { SetEntry, Split, Stronger, Workout, WorkoutItem } from '../types.ts'
 import { ask, Icon, IconButton, NumberInput, Segmented, Sheet, SortableList, SubPage } from '../ui.tsx'
 import { ExercisePicker } from './ExerciseSheets.tsx'
@@ -238,7 +238,6 @@ function FocusView({ workout, index, nameOf, onAdd, onChange, onFinish }: {
         <button className="focus-name" onClick={() => go(`/exercise/${item.exerciseId}`)}>
           {nameOf(item.exerciseId)}<Icon name="chevron" size={22} />
         </button>
-        {exerciseById.get(item.exerciseId)?.oneArm && <p className="focus-arm">Einarmig{arm && `, mit ${arm} anfangen`}</p>}
         {setup && <p className="focus-setup">{setup}</p>}
 
         <h2 className="block-title">Letztes Mal{last && <span>{fmtDate(last.t)}</span>}</h2>
@@ -253,7 +252,7 @@ function FocusView({ workout, index, nameOf, onAdd, onChange, onFinish }: {
                   <span><b>{s.reps ?? 0}</b></span>
                   <span>{s.assisted ? <b>+{s.assisted}</b> : ''}</span>
                   <span />
-                  {s.split && <span className="total">{fmt(s.weight!)} kg gesamt</span>}
+                  {(s.split || s.oneArm) && <span className="total">{[s.split && `${fmt(s.weight!)} kg gesamt`, s.oneArm && 'Single'].filter(Boolean).join(' · ')}</span>}
                 </div>
               ) : (
                 <div className="set-row" key={s.id}>
@@ -261,13 +260,15 @@ function FocusView({ workout, index, nameOf, onAdd, onChange, onFinish }: {
                   <span><b>{fmt(s.weight!)}</b> kg</span>
                   <span><b>{s.reps ?? 0}</b> Wdh.</span>
                   <span>{s.assisted ? <><b>+{s.assisted}</b> Hilfe</> : ''}</span>
+                  {s.oneArm && <span className="total">Single</span>}
                 </div>
               )
             ))}
           </div>
         ) : <p className="note">Diese Übung machst du zum ersten Mal.</p>}
 
-        <h2 className="block-title">Heute</h2>
+        <h2 className="block-title">Heute{arm && item.sets.some((_, n) => isSingle(item.sets, n, last?.sets)) &&
+          <span className="start-arm">Single: mit {arm} anfangen</span>}</h2>
         <SetTable workout={workout} item={item} last={last?.sets} />
         <StrongerArm workout={workout} item={item} />
       </div>
@@ -327,10 +328,9 @@ function ExerciseCard({ workout, item, name }: { workout: Workout; item: Workout
 
 const ARMS: [Stronger, string][] = [['left', 'Links'], ['equal', 'Gleich'], ['right', 'Rechts']]
 
-/** Bei einarmigen Übungen, sobald ein Satz eingetragen ist. Nochmal tippen nimmt die Angabe zurück. */
+/** Sobald ein Single-Satz eingetragen ist. Nochmal tippen nimmt die Angabe zurück. */
 function StrongerArm({ workout, item }: { workout: Workout; item: WorkoutItem }) {
-  const oneArm = useData().exerciseById.get(item.exerciseId)?.oneArm
-  if (!oneArm || !(item.stronger || item.sets.some(isComplete))) return null
+  if (!item.sets.some((s) => s.oneArm && isComplete(s))) return null
   return (
     <div className="stronger">
       <h3>Welcher Arm war stärker?</h3>
@@ -357,19 +357,27 @@ function SetTable({ workout, item, last }: { workout: Workout; item: WorkoutItem
     editWorkout(workout.id, (w) => { const i = w.items.find((x) => x.id === item.id); if (i) change(i) })
   const triple = useData().exerciseById.get(item.exerciseId)?.kind === 'triple'
   const editSet = (setId: string, values: Partial<SetEntry>) =>
-    editItem((i) => { const s = i.sets.find((x) => x.id === setId); if (s) Object.assign(s, values) })
+    editItem((i) => {
+      const n = i.sets.findIndex((x) => x.id === setId)
+      if (n < 0) return
+      // Angezeigte Art festhalten, sobald etwas eingetragen wird.
+      Object.assign(i.sets[n], { oneArm: isSingle(i.sets, n, last) }, values)
+    })
   /** Übernimmt graue Werte. Rechnet mit dem gespeicherten Stand, damit nichts gerade Getipptes verloren geht. */
   const fill = (setId: string, withReps: boolean) => editItem((i) => {
     const n = i.sets.findIndex((x) => x.id === setId)
     const s = i.sets[n]
     if (!s || (!withReps && s.reps === null && !s.assisted)) return
     const hint = hintFor(i.sets, n, last)
+    s.oneArm = isSingle(i.sets, n, last)
     Object.assign(s, filledWeight(s, hint, triple))
     if (withReps) s.reps ??= hint.reps
   })
   const editStep = (setId: string, step: number, value: number | null) => editItem((i) => {
-    const s = i.sets.find((x) => x.id === setId)
+    const n = i.sets.findIndex((x) => x.id === setId)
+    const s = i.sets[n]
     if (!s) return
+    s.oneArm = isSingle(i.sets, n, last)
     s.split = (s.split ?? [null, null, null]).map((v, n) => (n === step ? value : v)) as Split
     s.weight = splitTotal(s.split)
   })
@@ -383,6 +391,7 @@ function SetTable({ workout, item, last }: { workout: Workout; item: WorkoutItem
         {item.sets.map((s, n) => {
           const hint = hintFor(item.sets, n, last)
           const complete = isComplete(s)
+          const single = isSingle(item.sets, n, last)
           const filled = filledWeight(s, hint, triple)
           const canFill = !complete && (filled.weight ?? s.weight) !== null && (s.reps ?? hint.reps) !== null
           const label = `Satz ${n + 1}`
@@ -412,7 +421,14 @@ function SetTable({ workout, item, last }: { workout: Workout; item: WorkoutItem
                 onClick={() => fill(s.id, true)}>
                 <Icon name="check" size={18} />
               </button>
-              {triple && s.weight !== null && <span className="total">{fmt(s.weight)} kg gesamt</span>}
+              <div className="set-sub">
+                <div className="arm" role="group" aria-label={`${label}, Double oder Single`}>
+                  {[false, true].map((v) => (
+                    <button type="button" key={String(v)} aria-pressed={v === single} onClick={() => editSet(s.id, { oneArm: v })}>{v ? 'Single' : 'Double'}</button>
+                  ))}
+                </div>
+                {triple && s.weight !== null && <span>{fmt(s.weight)} kg gesamt</span>}
+              </div>
             </div>
           )
         })}

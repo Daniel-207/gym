@@ -1,5 +1,6 @@
 import { db } from './db.ts'
 import { addDays, isoDay } from './format.ts'
+import { armToSets } from './stats.ts'
 import { MUSCLES, type Workout } from './types.ts'
 
 const LAST_KEY = 'gym:lastBackup'
@@ -61,6 +62,7 @@ const CHECKS: Record<(typeof TABLES)[number], (r: any) => boolean> = {
       isStr(i?.id) && isStr(i.exerciseId) && Array.isArray(i.sets) &&
       (i.stronger === undefined || ['left', 'equal', 'right'].includes(i.stronger)) &&
       i.sets.every((s: any) => isStr(s?.id) && isNumOrNull(s.weight) && isNumOrNull(s.reps) && isNumOrNull(s.assisted) &&
+        (s.oneArm === undefined || typeof s.oneArm === 'boolean') &&
         (s.split === undefined || (Array.isArray(s.split) && s.split.length === 3 && s.split.every(isNumOrNull))))),
   bodyWeights: (r) => isDay(r.date) && isNum(r.weight),
 }
@@ -81,6 +83,7 @@ export function parseBackup(text: string): Backup {
 }
 
 export async function restoreBackup(data: Backup) {
+  armToSets(data.exercises, data.workouts)
   await db.transaction('rw', TABLES.map((t) => db.table(t)), async () => {
     for (const t of TABLES) {
       await db.table(t).clear()

@@ -3,15 +3,23 @@ import { inRange, Sparkline, toneOf } from '../Chart.tsx'
 import { useData } from '../data.tsx'
 import { fmt1, fmtDate, signed } from '../format.ts'
 import { go } from '../router.ts'
-import { byMuscle, progress, sessionsOf } from '../stats.ts'
+import { byMuscle, mostlySingle, ofArm, progress, sessionsOf } from '../stats.ts'
 import { IconButton } from '../ui.tsx'
 import { ExerciseForm } from './ExerciseSheets.tsx'
+
+// Bleibt beim Öffnen einer Übung erhalten, damit man danach in derselben Gruppe weitermacht.
+let savedGroup: string | null = null
 
 export function Exercises() {
   const { exercises, workouts } = useData()
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
-  const shown = exercises.filter((e) => e.name.toLowerCase().includes(query.trim().toLowerCase()))
+  const [picked, setPicked] = useState(savedGroup)
+  const groups = byMuscle(exercises).map(([title]) => title)
+  const group = picked && groups.includes(picked) ? picked : null
+  const pick = (g: string | null) => { savedGroup = g; setPicked(g) }
+  const shown = byMuscle(exercises.filter((e) => e.name.toLowerCase().includes(query.trim().toLowerCase())))
+    .filter(([title]) => !group || title === group)
 
   return (
     <main className="page">
@@ -28,14 +36,22 @@ export function Exercises() {
         <>
           <input className="search" type="search" placeholder="Suchen" aria-label="Übung suchen"
             value={query} onChange={(e) => setQuery(e.target.value)} />
+          {groups.length > 1 && (
+            <div className="filter" role="group" aria-label="Nach Muskelgruppe filtern">
+              {[null, ...groups].map((g) => (
+                <button key={g ?? 'Alle'} aria-pressed={g === group} onClick={() => pick(g)}>{g ?? 'Alle'}</button>
+              ))}
+            </div>
+          )}
           {shown.length > 0 && <p className="list-label">Kraftwert, letzte 3 Monate</p>}
-          {shown.length > 0 ? byMuscle(shown).map(([title, group]) => (
+          {shown.length > 0 ? shown.map(([title, list]) => (
             <section className="group" key={title}>
-            <h2>{title}</h2>
+            {!group && <h2>{title}</h2>}
             <div className="list">
-              {group.map((e) => {
+              {list.map((e) => {
                 const sessions = sessionsOf(workouts, e.id)
-                const values = progress(sessions, 'strength')
+                const single = mostlySingle(sessions)
+                const values = progress(ofArm(sessions, single), 'strength')
                 const last = values[values.length - 1]
                 const recent = inRange(values, '3m')
                 const change = recent.length > 1 ? (recent[recent.length - 1].v / recent[0].v - 1) * 100 : null
@@ -44,7 +60,7 @@ export function Exercises() {
                   <button key={e.id} className="row" onClick={() => go(`/exercise/${e.id}`)}>
                     <span className="row-main">
                       <span className="row-title">{e.name}</span>
-                      <span className="row-sub">{sessions[0] ? fmtDate(sessions[0].t) : 'Noch nicht trainiert'}{e.oneArm && ' · Einarmig'}</span>
+                      <span className="row-sub">{sessions[0] ? fmtDate(sessions[0].t) : 'Noch nicht trainiert'}{single && ' · Single'}</span>
                     </span>
                     <Sparkline points={recent} tone={tone} />
                     <span className="quote">

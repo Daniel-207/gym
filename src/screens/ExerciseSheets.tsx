@@ -25,7 +25,6 @@ export function ExerciseForm({ exercise, initialName = '', onClose, onCreated }:
   const [name, setName] = useState(exercise?.name ?? initialName)
   const [description, setDescription] = useState(exercise?.description ?? '')
   const [multiStage, setMultiStage] = useState(exercise?.kind === 'triple')
-  const [oneArm, setOneArm] = useState(!!exercise?.oneArm)
   const [muscle, setMuscle] = useState<Muscle | undefined>(exercise?.muscle)
   const twin = [...exerciseById.values()].find((e) => e.id !== exercise?.id && key(e.name) === key(name))
   // Eine gelöschte Übung gleichen Namens wird beim Anlegen samt Verlauf zurückgeholt.
@@ -35,7 +34,7 @@ export function ExerciseForm({ exercise, initialName = '', onClose, onCreated }:
   const save = async () => {
     const values = {
       name: name.trim(), description: description.trim(), muscle,
-      kind: multiStage ? 'triple' as const : undefined, oneArm: oneArm || undefined,
+      kind: multiStage ? 'triple' as const : undefined,
     }
     if (exercise) await db.exercises.update(exercise.id, values)
     else if (revive) {
@@ -64,7 +63,6 @@ export function ExerciseForm({ exercise, initialName = '', onClose, onCreated }:
             <button type="button" key={m} aria-pressed={muscle === m} onClick={() => setMuscle(muscle === m ? undefined : m)}>{m}</button>
           ))}
         </div>
-        <CheckRow title="Einarmig" sub="Ohne Haken: beidarmig" checked={oneArm} onChange={setOneArm} />
         <CheckRow title="Multi-Stage-Gewicht" sub="Gewicht auf 3 Stufen verteilen" checked={multiStage} onChange={setMultiStage} />
       </div>
       {duplicate && <p className="note">Diese Übung gibt es schon.</p>}
@@ -106,7 +104,6 @@ export function ExercisePicker({ onPick, onClose }: { onPick: (ids: string[]) =>
                   <button type="button" key={e.id} className="row" aria-pressed={n >= 0} onClick={() => toggle(e.id)}>
                     <span className="row-main">
                       <span className="row-title">{e.name}</span>
-                      {e.oneArm && <span className="row-sub">Einarmig</span>}
                     </span>
                     <span className={`pick ${n >= 0 ? 'on' : ''}`}>{n >= 0 && n + 1}</span>
                   </button>
