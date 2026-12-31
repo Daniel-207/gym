@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { inRange, Sparkline, toneOf } from '../Chart.tsx'
 import { useData } from '../data.tsx'
-import { fmt1, fmtDate, signed } from '../format.ts'
+import { fmt, fmtDate, signed } from '../format.ts'
 import { go } from '../router.ts'
 import { byMuscle, mostlySingle, ofArm, progress, sessionsOf } from '../stats.ts'
 import { IconButton } from '../ui.tsx'
@@ -43,7 +43,7 @@ export function Exercises() {
               ))}
             </div>
           )}
-          {shown.length > 0 && <p className="list-label">Kraftwert, letzte 3 Monate</p>}
+          {shown.length > 0 && <p className="list-label">Höchstes Gewicht pro Training, letzte 3 Monate</p>}
           {shown.length > 0 ? shown.map(([title, list]) => (
             <section className="group" key={title}>
             {!group && <h2>{title}</h2>}
@@ -51,7 +51,7 @@ export function Exercises() {
               {list.map((e) => {
                 const sessions = sessionsOf(workouts, e.id)
                 const single = mostlySingle(sessions)
-                const values = progress(ofArm(sessions, single), 'strength')
+                const values = progress(ofArm(sessions, single))
                 const last = values[values.length - 1]
                 const recent = inRange(values, '3m')
                 const change = recent.length > 1 ? (recent[recent.length - 1].v / recent[0].v - 1) * 100 : null
@@ -64,7 +64,7 @@ export function Exercises() {
                     </span>
                     <Sparkline points={recent} tone={tone} />
                     <span className="quote">
-                      <b>{last ? `${fmt1(last.v)} kg` : '–'}</b>
+                      <b>{last ? `${fmt(last.v)} kg` : '–'}</b>
                       {change !== null && <span className={`text-${tone}`}>{signed(change)} %</span>}
                     </span>
                   </button>

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { fmt1, fmtDate, signed } from './format.ts'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { fmt, fmtDate, signed } from './format.ts'
 import type { Point } from './stats.ts'
 
 const H = 220
@@ -27,11 +27,10 @@ export function Sparkline({ points, tone }: { points: Point[]; tone: Tone }) {
 }
 
 /** Großer Wert mit Veränderung, darunter die Linie. Wischen zeigt einzelne Tage. */
-export function LineChart({ points, label, unit = 'kg', judge = true, action }: {
+export function LineChart({ points, label, unit = 'kg', judge = true }: {
   points: Point[]; label: string; unit?: string
   /** Steigen als Fortschritt grün, Fallen rot färben. */
   judge?: boolean
-  action?: ReactNode
 }) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -64,13 +63,13 @@ export function LineChart({ points, label, unit = 'kg', judge = true, action }: 
   }
   const extreme = (v: number, dy: number) => {
     const px = x(points[values.indexOf(v)].t)
-    return <text x={Math.max(16, Math.min(width - 18, px))} y={y(v) + dy} textAnchor="middle">{fmt1(v)}</text>
+    return <text x={Math.max(16, Math.min(width - 18, px))} y={y(v) + dy} textAnchor="middle">{fmt(v)}</text>
   }
 
   return (
     <div className="chart">
       <div className="readout" aria-live="polite">
-        <div className="readout-value">{fmt1(current.v)}<small> {unit}</small>{action}</div>
+        <div className="readout-value">{fmt(current.v)}<small> {unit}</small></div>
         <div className="readout-change">
           {points.length > 1 && <span className={`text-${tone(change)}`}>{signed(change)} {unit} ({signed((change / first.v) * 100)} %)</span>}
           <span>{fmtDate(current.t)}</span>
@@ -80,7 +79,7 @@ export function LineChart({ points, label, unit = 'kg', judge = true, action }: 
         onPointerLeave={() => setPicked(null)} onPointerCancel={() => setPicked(null)}>
         {width > 0 && (
           <svg width={width} height={H} className={`tone-${tone(lastPoint.v - first.v)}`} role="img"
-            aria-label={`${label}: ${points.length} Werte, zuletzt ${fmt1(lastPoint.v)} ${unit}`}>
+            aria-label={`${label}: ${points.length} Werte, zuletzt ${fmt(lastPoint.v)} ${unit}`}>
             <line className="base" x1={0} x2={width} y1={y(first.v)} y2={y(first.v)} />
             {picked !== null && <line className="cursor" x1={x(current.t)} x2={x(current.t)} y1={0} y2={H} />}
             <polyline points={points.map((p) => `${x(p.t)},${y(p.v)}`).join(' ')} />

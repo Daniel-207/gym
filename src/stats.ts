@@ -1,7 +1,6 @@
 import { MUSCLES } from './types.ts'
 import type { Exercise, SetEntry, Split, Workout, Muscle, Stronger } from './types.ts'
 
-export type Metric = 'strength' | 'weight6'
 export interface Point { t: number; v: number }
 export interface Session { workoutId: string; t: number; sets: SetEntry[]; stronger?: Stronger }
 
@@ -18,17 +17,6 @@ export function hasInput(s: SetEntry): boolean {
 export function splitTotal(split: Split): number | null {
   if (split.every((v) => v === null)) return null
   return Math.round(split.reduce<number>((sum, v) => sum + (v ?? 0), 0) * 100) / 100
-}
-
-/** Geschätztes Maximum für eine Wiederholung (Epley), nur mit eigenen Wiederholungen. */
-export function strength(s: SetEntry): number | null {
-  if (s.weight === null || !s.reps) return null
-  return s.reps === 1 ? s.weight : s.weight * (1 + s.reps / 30)
-}
-
-export function setValue(s: SetEntry, metric: Metric): number | null {
-  if (metric === 'strength') return strength(s)
-  return s.weight !== null && (s.reps ?? 0) >= 6 ? s.weight : null
 }
 
 /** Alle abgeschlossenen Einheiten einer Übung, neueste zuerst. */
@@ -51,11 +39,11 @@ export function startArm(sessions: Session[]): string | null {
   return known === 'left' ? 'rechts' : known === 'right' ? 'links' : null
 }
 
-/** Bester Wert pro Einheit, älteste zuerst. */
-export function progress(sessions: Session[], metric: Metric): Point[] {
+/** Höchstes eingetragenes Gewicht pro Einheit, älteste zuerst. Der höchste Punkt ist der PR. */
+export function progress(sessions: Session[]): Point[] {
   return sessions
     .flatMap((s) => {
-      const values = s.sets.map((x) => setValue(x, metric)).filter((v): v is number => v !== null)
+      const values = s.sets.flatMap((x) => (x.weight !== null ? [x.weight] : []))
       return values.length ? [{ t: s.t, v: Math.max(...values) }] : []
     })
     .sort((a, b) => a.t - b.t)

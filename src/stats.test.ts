@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { armToSets, byMuscle, cleaned, currentIndex, filledWeight, hintFor as hint, isComplete, isSingle, mostlySingle, move, nextOpen, ofArm, postpone, progress, pullForward, sessionsOf, splitTotal, startArm, strength } from './stats.ts'
+import { armToSets, byMuscle, cleaned, currentIndex, filledWeight, hintFor as hint, isComplete, isSingle, mostlySingle, move, nextOpen, ofArm, postpone, progress, pullForward, sessionsOf, splitTotal, startArm } from './stats.ts'
 import { addDays, clock, fmtSet, parseNumber, signed, weekStart } from './format.ts'
 import { backupDue, parseBackup } from './backup.ts'
 import { fitSize } from './photo.ts'
@@ -11,16 +11,9 @@ const s = (weight: number | null, reps: number | null, assisted: number | null =
 const w = (id: string, startedAt: number, sets: SetEntry[], done = true): Workout =>
   ({ id, name: '', startedAt, finishedAt: done ? startedAt + 1 : null, items: [{ id: 'i', exerciseId: 'a', sets }] })
 
-test('Hilfs-Wiederholungen erhöhen den Kraftwert nicht', () => {
-  assert.equal(strength(s(60, 10)), 80)
-  assert.equal(strength(s(60, 10, 3)), 80)
-  assert.equal(strength(s(100, 1)), 100)
-  assert.equal(strength(s(100, 0, 2)), null)
-})
-
-test('Gewicht ab 6 zählt nur eigene Wiederholungen', () => {
-  const sessions = sessionsOf([w('1', 1, [s(60, 6), s(70, 5, 3)]), w('2', 2, [s(80, 3)])], 'a')
-  assert.deepEqual(progress(sessions, 'weight6'), [{ t: 1, v: 60 }])
+test('PR ist das höchste eingetragene Gewicht, ohne Hochrechnung', () => {
+  const sessions = sessionsOf([w('1', 1, [s(131, 12), s(151, 12), s(151, 10)]), w('2', 2, [s(160, 1), s(140, 8)]), w('3', 3, [s(165, 0, 2), s(200, null)])], 'a')
+  assert.deepEqual(progress(sessions).map((p) => p.v), [151, 160, 165])
 })
 
 test('Verlauf: nur abgeschlossene Trainings, neueste zuerst, vor Stichtag', () => {
@@ -155,8 +148,8 @@ test('Single und Double', () => {
 
   const sessions = sessionsOf([w('1', 1, [two(60, 10), one(30, 8)]), w('2', 2, [one(32, 8)])], 'a')
   assert.equal(mostlySingle(sessions), true)
-  assert.deepEqual(progress(ofArm(sessions, true), 'weight6').map((p) => p.v), [30, 32])
-  assert.deepEqual(progress(ofArm(sessions, false), 'weight6').map((p) => p.v), [60])
+  assert.deepEqual(progress(ofArm(sessions, true)).map((p) => p.v), [30, 32])
+  assert.deepEqual(progress(ofArm(sessions, false)).map((p) => p.v), [60])
   const noSingle = w('1', 1, [two(60, 10)])
   noSingle.items[0].stronger = 'left'
   assert.equal(cleaned(noSingle).items[0].stronger, undefined)

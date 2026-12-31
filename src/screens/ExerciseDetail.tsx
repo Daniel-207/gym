@@ -2,21 +2,16 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { inRange, LineChart, RANGES, type Range } from '../Chart.tsx'
 import { useData } from '../data.tsx'
 import { db, removeExercise } from '../db.ts'
-import { fmt, fmt1, fmtDate, fmtSplit } from '../format.ts'
+import { fmt, fmtDate, fmtSplit } from '../format.ts'
 import { back, go } from '../router.ts'
-import { mostlySingle, ofArm, progress, sessionsOf, type Metric } from '../stats.ts'
+import { mostlySingle, ofArm, progress, sessionsOf } from '../stats.ts'
 import type { Exercise } from '../types.ts'
 import { ask, Icon, IconButton, Section, Segmented, SubPage } from '../ui.tsx'
 import { ExerciseForm } from './ExerciseSheets.tsx'
 import { ExercisePhoto } from './Photo.tsx'
 
-const METRICS: [Metric, string][] = [['strength', 'Kraftwert'], ['weight6', 'Gewicht ab 6 Wdh.']]
 type Arm = 'double' | 'single'
 const ARMS: [Arm, string][] = [['double', 'Double'], ['single', 'Single']]
-const EXPLAIN: Record<Metric, string> = {
-  strength: 'Verbindet Gewicht und Wiederholungen: das geschätzte Gewicht, das du einmal schaffen würdest. Es zählt der beste Satz pro Training, ohne Wiederholungen mit Hilfe.',
-  weight6: 'Das höchste Gewicht pro Training, das du mindestens 6-mal ohne Hilfe geschafft hast.',
-}
 
 /** Freitext zum Aufbau der Übung. Speichert beim Tippen und wächst mit dem Text. */
 function SetupNote({ exercise }: { exercise: Exercise }) {
@@ -49,7 +44,6 @@ function SetupNote({ exercise }: { exercise: Exercise }) {
 
 export function ExerciseDetail({ id }: { id: string }) {
   const { exerciseById, workouts } = useData()
-  const [metric, setMetric] = useState<Metric>('strength')
   const [arm, setArm] = useState<Arm>()
   const [range, setRange] = useState<Range>('all')
   const [editing, setEditing] = useState(false)
@@ -59,10 +53,9 @@ export function ExerciseDetail({ id }: { id: string }) {
   const sessions = sessionsOf(workouts, id)
   const both = ofArm(sessions, true).length > 0 && ofArm(sessions, false).length > 0
   const shownArm = (both && arm) || (mostlySingle(sessions) ? 'single' : 'double')
-  const all = progress(ofArm(sessions, shownArm === 'single'), metric)
+  const all = progress(ofArm(sessions, shownArm === 'single'))
   const points = inRange(all, range)
-  const best = all.length ? all.reduce((a, b) => (b.v > a.v ? b : a)) : null
-  const label = METRICS.find(([m]) => m === metric)![1]
+  const pr = all.length ? all.reduce((a, b) => (b.v > a.v ? b : a)) : null
 
   const remove = () => ask({
     title: `„${exercise.name}“ löschen?`,
@@ -94,19 +87,13 @@ export function ExerciseDetail({ id }: { id: string }) {
         <>
           {both && <Segmented label="Single oder Double" value={shownArm} options={ARMS} onChange={setArm} />}
           {points.length ? (
-            <LineChart points={points} label={label} action={
-              <button className="info" aria-label={`Was bedeutet ${label}?`}
-                onClick={() => ask({ title: label, message: EXPLAIN[metric], actions: [], cancel: 'Verstanden' })}>
-                <Icon name="info" size={20} />
-              </button>
-            } />
-          ) : <p className="chart-empty">{all.length ? 'Keine Werte in diesem Zeitraum.' : 'Noch kein Satz mit 6 eigenen Wiederholungen.'}</p>}
+            <LineChart points={points} label="Höchstes Gewicht pro Training" />
+          ) : <p className="chart-empty">Keine Werte in diesem Zeitraum.</p>}
           <Segmented label="Zeitraum" value={range} options={RANGES} onChange={setRange} />
 
-          <Section title="Messwert">
-            <Segmented label="Messwert" value={metric} options={METRICS} onChange={setMetric} />
+          <Section title="Übersicht">
             <dl className="facts">
-              {best && <div><dt>Bestwert</dt><dd>{fmt1(best.v)} kg<small>{fmtDate(best.t)}</small></dd></div>}
+              {pr && <div><dt>PR</dt><dd>{fmt(pr.v)} kg<small>{fmtDate(pr.t)}</small></dd></div>}
               <div><dt>Trainings mit dieser Übung</dt><dd>{sessions.length}</dd></div>
             </dl>
           </Section>
